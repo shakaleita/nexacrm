@@ -1,5 +1,11 @@
 # NexaCRM
 
+<!-- DS9-discovery -->
+**CRM software in Node.js and Express — source code and local demo.**
+
+Customer relationship management, contact management, sales pipelines and follow-up tracking. Explore the documented setup, workflow and scope before adapting it; local portfolio MVP, not a hosted production service.
+<!-- /DS9-discovery -->
+
 <!-- DS9-visitor-intro -->
 **Turn a contact into a sales opportunity — and keep the next action visible.**
 
