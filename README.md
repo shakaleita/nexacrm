@@ -1,5 +1,16 @@
 # NexaCRM
 
+<!-- DS9-visitor-intro -->
+**Turn a contact into a sales opportunity — and keep the next action visible.**
+
+Follow a company, contact, deal and follow-up through one local workflow. Review the persisted records and reporting rather than stopping at the dashboard.
+
+[Explore the demo instructions](#local-development) · [Source ZIP](https://github.com/shakaleita/nexacrm/archive/refs/heads/main.zip) · [DS9 engineering portfolio](https://github.com/shakaleita)
+
+**Start with synthetic data on your own machine.** Read the setup and security limitations below before running or adapting the software. If the project is useful, star the repository and share a reproducible suggestion for improvement.
+<!-- /DS9-visitor-intro -->
+
+
 **CRM / Sales Operations** · Node.js · Express · SQLite · Portfolio case study
 
 > Manage companies, contacts, deals and scheduled follow-ups.
