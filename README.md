@@ -1,5 +1,7 @@
 # NexaCRM
 
+[العربية](README.ar.md) · English edition
+
 <!-- DS9-discovery -->
 **CRM software in Node.js and Express — source code and local demo.**
 
