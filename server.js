@@ -48,6 +48,29 @@ app.post('/api/contacts',wrap(req=>{const {name,email,company_id}=req.body;if(!n
 app.get('/api/deals',wrap(()=>db.prepare('SELECT deals.*,contacts.name contact FROM deals LEFT JOIN contacts ON deals.contact_id=contacts.id ORDER BY deals.id DESC').all()));
 app.post('/api/deals',wrap(req=>{const {title,value=0,stage='new',contact_id}=req.body;if(!title?.trim()||!['new','qualified','proposal','won','lost'].includes(stage)||!Number.isFinite(Number(value))||Number(value)<0||Number(value)>1000000000)throw Error('Invalid deal');return db.prepare('INSERT INTO deals(title,value,stage,contact_id) VALUES(?,?,?,?)').run(title.trim(),Number(value),stage,contact_id||null)}));
 app.patch('/api/deals/:id',wrap(req=>{if(!['new','qualified','proposal','won','lost'].includes(req.body.stage))throw Error('Invalid stage');const r=db.prepare('UPDATE deals SET stage=? WHERE id=?').run(req.body.stage,req.params.id);if(!r.changes)throw Error('Deal not found');return {updated:true}}));
+// Optimistic, atomic bulk stage transitions. Every row must match its expected state.
+const allowedStages=new Set(['new','qualified','proposal','won','lost']);
+const transitionBatch=db.transaction(changes=>{
+  const get=db.prepare('SELECT stage FROM deals WHERE id=?');
+  const set=db.prepare('UPDATE deals SET stage=? WHERE id=? AND stage=?');
+  for(const change of changes){
+    const row=get.get(change.id);
+    if(!row||row.stage!==change.expected_stage){const e=new Error('Deal missing or stage changed; refresh and review');e.code='STAGE_CONFLICT';throw e;}
+    if(change.stage!==change.expected_stage&&set.run(change.stage,change.id,change.expected_stage).changes!==1){const e=new Error('Deal stage changed');e.code='STAGE_CONFLICT';throw e;}
+  }
+  return {processed:changes.length,changed:changes.filter(c=>c.stage!==c.expected_stage).length};
+});
+app.post('/api/deals/batch-stage',(req,res)=>{
+  const changes=req.body?.changes;
+  if(!Array.isArray(changes)||changes.length<1||changes.length>100||
+     changes.some(c=>!c||!Number.isSafeInteger(c.id)||c.id<1||!allowedStages.has(c.stage)||!allowedStages.has(c.expected_stage))||
+     new Set(changes.map(c=>c.id)).size!==changes.length)
+    return res.status(400).json({error:'Provide 1–100 distinct deal IDs with expected_stage and stage'});
+  res.set('Cache-Control','no-store');
+  try{return res.json(transitionBatch.immediate(changes));}
+  catch(e){if(e.code==='STAGE_CONFLICT')return res.status(409).json({error:e.message});return res.status(500).json({error:'Batch could not be committed'});}
+});
+
 app.get('/api/activities',wrap(()=>db.prepare('SELECT activities.*,contacts.name contact FROM activities JOIN contacts ON contacts.id=activities.contact_id ORDER BY done,due_date').all()));
 app.post('/api/activities',wrap(req=>{const {contact_id,note,due_date}=req.body;if(!contact_id||!note?.trim()||!/\d{4}-\d{2}-\d{2}/.test(due_date||''))throw Error('Contact, note and due date required');return db.prepare('INSERT INTO activities(contact_id,note,due_date) VALUES(?,?,?)').run(contact_id,note.trim(),due_date)}));
 app.patch('/api/activities/:id/done',wrap(req=>{const r=db.prepare('UPDATE activities SET done=1 WHERE id=?').run(req.params.id);if(!r.changes)throw Error('Activity not found');return {updated:true}}));
