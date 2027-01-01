@@ -71,3 +71,21 @@ test('workflow history captures one transition and ignores no-op updates', async
 
   assert.equal((await json(base,'/api/deals/999999/history'))[0],404);
 });
+
+
+test('bulk deal stages: rollback on conflict, no partial history, successful retry',async t=>{
+ const {child,dir,base}=await start();
+ t.after(()=>{child.kill();rmSync(dir,{recursive:true,force:true})});
+ for(const title of ['Alpha','Beta'])assert.equal((await json(base,'/api/deals','POST',{title}))[0],200);
+ const a={id:1,expected_stage:'new',stage:'qualified'},b={id:2,expected_stage:'new',stage:'proposal'};
+ assert.equal((await json(base,'/api/deals/batch-stage','POST',{changes:[a,{...b,expected_stage:'lost'}]}))[0],409);
+ assert.equal((await json(base,'/api/deals/1/history'))[1].length,0);
+ assert.ok((await json(base,'/api/deals'))[1].every(d=>d.stage==='new'));
+ assert.equal((await json(base,'/api/deals/batch-stage','POST',{changes:[a,a]}))[0],400);
+ const [status,result]=await json(base,'/api/deals/batch-stage','POST',{changes:[a,b]});
+ assert.equal(status,200);assert.deepEqual(result,{processed:2,changed:2});
+ assert.equal((await json(base,'/api/deals/1/history'))[1].length,1);
+ assert.equal((await json(base,'/api/deals/2/history'))[1].length,1);
+ assert.equal((await json(base,'/api/deals/batch-stage','POST',{changes:[a,b]}))[0],409);
+ assert.equal((await json(base,'/api/deals/1/history'))[1].length,1);
+});
